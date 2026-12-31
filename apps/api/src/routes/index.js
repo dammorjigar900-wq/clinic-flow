@@ -1,0 +1,10 @@
+'use strict';
+const router = require('express').Router();
+router.use('/auth', require('./auth'));
+router.use('/stock', require('./stock'));
+router.use('/purchase-orders', require('./purchaseOrders'));
+router.use('/alerts', require('./alerts'));
+router.use('/kanban', require('./kanban'));
+router.use('/agency', require('./agency'));
+router.use('/', require('./masterData'));
+module.exports = router;
