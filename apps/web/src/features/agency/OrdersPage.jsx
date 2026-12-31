@@ -21,7 +21,7 @@ function NewOrderDialog({ onClose }) {
     initial: { title: '', location: '', headcount: '', billRate: '', startsAt: '', endsAt: '', description: '' },
     schema: schemas.orderCreateSchema,
     prepare: (v) => ({ ...v, startsAt: toIso(v.startsAt), endsAt: toIso(v.endsAt) }), // datetime-local -> unambiguous ISO, same schema as the API
-    onSubmit: async (data) => { await agencyApi.createOrder(data); useUiStore.getState().toast({ kind: 'success', message: 'Order placed. The agency has been notified.' }); onClose(); },
+    onSubmit: async (data) => { const res = await agencyApi.createOrder(data); useUiStore.getState().toast({ kind: 'success', message: res?.queued ? 'Saved offline. It will be sent when you reconnect.' : 'Order placed. The agency has been notified.' }); onClose(); },
   });
   const f = (name) => ({ name, value: form.values[name], onChange: form.setField, error: form.errors[name] });
   return (
@@ -52,7 +52,7 @@ function BroadcastDialog({ onClose }) {
   const form = useForm({
     initial: { title: '', body: '', audience: 'all', severity: 'info' },
     schema: schemas.broadcastSchema,
-    onSubmit: async (data) => { await agencyApi.sendBroadcast(data); useUiStore.getState().toast({ kind: 'success', message: 'Broadcast sent.' }); onClose(); },
+    onSubmit: async (data) => { const res = await agencyApi.sendBroadcast(data); useUiStore.getState().toast({ kind: 'success', message: res?.queued ? 'Saved offline. It will be sent when you reconnect.' : 'Broadcast sent.' }); onClose(); },
   });
   const f = (name) => ({ name, value: form.values[name], onChange: form.setField, error: form.errors[name] });
   return (

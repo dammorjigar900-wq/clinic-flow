@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { realtime } from '../realtime/client';
 import { ConnectionStatus } from './ConnectionStatus';
+import { PwaBar } from './PwaBar';
 import { BroadcastBanner } from './BroadcastBanner';
 
 const ROLE = { admin: 'Administrator', outlet_manager: 'Clinic manager', staff: 'Staff', procurement: 'Procurement', customer: 'Customer', worker: 'Staff member' };
@@ -28,6 +29,7 @@ export function AppLayout() {
           {agency && <NavLink to="/reports">Reports</NavLink>}
         </nav>
         <ConnectionStatus />
+        <PwaBar />
         <div className="who">
           <span>{user?.name} <small>({ROLE[user?.role] || user?.role})</small></span>
           <button type="button" className="btn btn--ghost btn--small" onClick={logout}>Sign out</button>

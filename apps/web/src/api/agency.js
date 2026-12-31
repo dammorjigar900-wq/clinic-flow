@@ -1,4 +1,5 @@
 import { request } from './client';
+import { sendOrQueue } from '../pwa/offlineQueue';
 
 const qs = (o) => {
   const p = new URLSearchParams();
@@ -11,14 +12,14 @@ const post = (path, body) => request(`/agency${path}`, { method: 'POST', body: b
 export const agencyApi = {
   listOrders: ({ cursor, limit, status } = {}) => request(`/agency/orders${qs({ cursor, limit, status })}`),
   getOrder: (id) => request(`/agency/orders/${id}`),
-  createOrder: (body) => post('/orders', body),
+  createOrder: (body) => sendOrQueue('/agency/orders', body),
   listEvents: (id, { cursor, limit } = {}) => request(`/agency/orders/${id}/events${qs({ cursor, limit })}`),
   transition: (id, to) => post(`/orders/${id}/transition`, { to }),
   assignWorker: (id, body) => post(`/orders/${id}/assignments`, body),
   removeWorker: (id, workerId) => request(`/agency/orders/${id}/assignments/${workerId}`, { method: 'DELETE' }),
-  myAssignment: (id, action) => post(`/orders/${id}/my-assignment`, { action }),
-  addNote: (id, text) => post(`/orders/${id}/notes`, { text }),
+  myAssignment: (id, action) => sendOrQueue(`/agency/orders/${id}/my-assignment`, { action }),
+  addNote: (id, text) => sendOrQueue(`/agency/orders/${id}/notes`, { text }),
   listWorkers: ({ cursor, limit } = {}) => request(`/agency/workers${qs({ cursor, limit })}`),
-  sendBroadcast: (body) => post('/broadcasts', body),
+  sendBroadcast: (body) => sendOrQueue('/agency/broadcasts', body),
   report: (name, { from, to } = {}) => request(`/agency/reports/${name}${qs({ from, to })}`),
 };

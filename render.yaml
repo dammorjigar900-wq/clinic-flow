@@ -4,7 +4,7 @@ services:
     name: clinic-flow-api
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install --include=dev && npm run build:web
     startCommand: npm start -w @ckn/api
     healthCheckPath: /health
     envVars:
@@ -12,8 +12,8 @@ services:
         value: production
       - key: MONGO_URI          # your Atlas connection string
         sync: false
-      - key: CORS_ORIGIN        # your deployed web URL, e.g. https://clinic-flow.vercel.app
-        sync: false
+      - key: SERVE_WEB          # one URL serves the web app and the API
+        value: "true"
       - key: JWT_SECRET
         generateValue: true
       - key: ENABLE_JOBS        # Stage 1 low-stock cron is not needed for the Kanban demo

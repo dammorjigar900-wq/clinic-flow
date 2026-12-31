@@ -9,7 +9,7 @@ export const useAuthStore = create(
       token: null,
       user: null,
       setSession: ({ token, user }) => set({ token, user }),
-      logout: () => set({ token: null, user: null }),
+      logout: () => { globalThis.caches?.delete('api-v1'); set({ token: null, user: null }); }, // no cached data for the next user
     }),
     { name: 'clinic-flow-auth' },
   ),

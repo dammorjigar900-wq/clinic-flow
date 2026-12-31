@@ -6,6 +6,7 @@ import { TextField, SelectField, FormErrors } from '../../components/Fields';
 import { useInfiniteList } from '../../hooks/useInfiniteList';
 import { useForm } from '../../hooks/useForm';
 import { useLiveOrder } from '../../realtime/useLiveOrder';
+import { useOptimistic } from '../../hooks/useOptimistic';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { agencyApi } from '../../api/agency';
@@ -14,15 +15,8 @@ import { STATUS_LABEL, ASSIGNMENT_LABEL, STATUS_FLOW, fmtDateTime, inr, describe
 
 const TRANSITION_LABEL = { confirmed: 'Confirm order', in_progress: 'Start order', completed: 'Complete order', cancelled: 'Cancel order' };
 
-/** Runs an action, surfacing failures as a toast. The result arrives through the live socket, not from this response. */
-function useRun() {
-  const [busy, setBusy] = useState(false);
-  const run = async (fn) => {
-    setBusy(true);
-    try { await fn(); } catch (e) { useUiStore.getState().toast({ kind: 'error', title: 'Could not do that', message: e.message }); } finally { setBusy(false); }
-  };
-  return { busy, run };
-}
+const RESPONSE = { accept: 'accepted', decline: 'declined', check_in: 'checked_in', check_out: 'checked_out' };
+const toStatus = (status) => (o) => ({ ...o, status });
 
 function CancelButton({ onConfirm, busy }) {
   const [sure, setSure] = useState(false);
@@ -36,8 +30,7 @@ function CancelButton({ onConfirm, busy }) {
   );
 }
 
-function AdminPanel({ order }) {
-  const { busy, run } = useRun();
+function AdminPanel({ order, busy, run }) {
   const [workers, setWorkers] = useState([]);
   useEffect(() => { agencyApi.listWorkers({ limit: 50 }).then((r) => setWorkers(r.data)).catch(() => {}); }, []);
   const assigned = new Set(order.assignments.map((a) => a.worker._id));
@@ -59,9 +52,9 @@ function AdminPanel({ order }) {
       <h2>Agency controls</h2>
       <div className="btn-row">
         {ORDER_TRANSITIONS[order.status].filter((to) => to !== 'cancelled').map((to) => (
-          <button key={to} type="button" className="btn btn--primary" disabled={busy} onClick={() => run(() => agencyApi.transition(order._id, to))}>{TRANSITION_LABEL[to]}</button>
+          <button key={to} type="button" className="btn btn--primary" disabled={busy} onClick={() => run(toStatus(to), () => agencyApi.transition(order._id, to))}>{TRANSITION_LABEL[to]}</button>
         ))}
-        {ORDER_TRANSITIONS[order.status].includes('cancelled') && <CancelButton busy={busy} onConfirm={() => run(() => agencyApi.transition(order._id, 'cancelled'))} />}
+        {ORDER_TRANSITIONS[order.status].includes('cancelled') && <CancelButton busy={busy} onConfirm={() => run(toStatus('cancelled'), () => agencyApi.transition(order._id, 'cancelled'))} />}
       </div>
       {!closed && (
         <form {...assign.formProps} aria-label="Assign a worker" className="inline-form">
@@ -80,12 +73,11 @@ function AdminPanel({ order }) {
   );
 }
 
-function WorkerPanel({ order }) {
-  const { busy, run } = useRun();
+function WorkerPanel({ order, busy, run }) {
   const mine = order.assignments[0];
   if (!mine) return null;
   const open = ['requested', 'confirmed', 'staffed'].includes(order.status);
-  const act = (action) => run(() => agencyApi.myAssignment(order._id, action));
+  const act = (action) => run((x) => ({ ...x, assignments: x.assignments.map((a, i) => (i === 0 ? { ...a, status: RESPONSE[action] } : a)) }), () => agencyApi.myAssignment(order._id, action));
   return (
     <section className="panel" aria-label="My shift">
       <h2>My shift</h2>
@@ -104,8 +96,7 @@ function WorkerPanel({ order }) {
 function OrderLive({ snapshot, onReload }) {
   const user = useAuthStore((s) => s.user);
   const live = useLiveOrder(snapshot, onReload);
-  const { order } = live;
-  const { busy, run } = useRun();
+  const { view: order, busy, run } = useOptimistic(live.order);
   const events = useInfiniteList((cursor) => agencyApi.listEvents(snapshot._id, { cursor, limit: 10 }), [snapshot]);
 
   // Screen readers hear every live change as it lands.
@@ -174,7 +165,7 @@ function OrderLive({ snapshot, onReload }) {
                       {user.role === 'admin' && (
                         <>
                           <td>{inr(a.payRate)}</td>
-                          <td>{['assigned', 'accepted', 'declined'].includes(a.status) && <button type="button" className="btn btn--ghost btn--small" disabled={busy} aria-label={`Remove ${a.worker.name}`} onClick={() => run(() => agencyApi.removeWorker(order._id, a.worker._id))}>Remove</button>}</td>
+                          <td>{['assigned', 'accepted', 'declined'].includes(a.status) && <button type="button" className="btn btn--ghost btn--small" disabled={busy} aria-label={`Remove ${a.worker.name}`} onClick={() => run((x) => ({ ...x, assignments: x.assignments.filter((y) => y.worker._id !== a.worker._id) }), () => agencyApi.removeWorker(order._id, a.worker._id))}>Remove</button>}</td>
                         </>
                       )}
                     </tr>
@@ -186,10 +177,10 @@ function OrderLive({ snapshot, onReload }) {
         )}
       </div>
 
-      {user.role === 'admin' && <AdminPanel order={order} />}
-      {user.role === 'worker' && !live.revoked && <WorkerPanel order={order} />}
+      {user.role === 'admin' && <AdminPanel order={order} busy={busy} run={run} />}
+      {user.role === 'worker' && !live.revoked && <WorkerPanel order={order} busy={busy} run={run} />}
       {user.role === 'customer' && ORDER_CUSTOMER_CANCELLABLE.includes(order.status) && (
-        <section className="panel" aria-label="Order options"><CancelButton busy={busy} onConfirm={() => run(() => agencyApi.transition(order._id, 'cancelled'))} /></section>
+        <section className="panel" aria-label="Order options"><CancelButton busy={busy} onConfirm={() => run(toStatus('cancelled'), () => agencyApi.transition(order._id, 'cancelled'))} /></section>
       )}
 
       <section className="panel" aria-label="Timeline">
